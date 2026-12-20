@@ -1,0 +1,13 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "tr.sepetnabzi.app",
+      "sha256_cert_fingerprints": [
+        "DOLDUR_PLAY_UYGULAMA_IMZALAMA_SHA256",
+        "DOLDUR_YUKLEME_ANAHTARI_SHA256"
+      ]
+    }
+  }
+]

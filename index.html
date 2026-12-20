@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SepetNabzı · Sepetin nabzı, cebin dostu</title>
+<meta name="description" content="SepetNabzı alışveriş listeni yakınındaki marketlerde karşılaştırır. Ücretsiz, hesap gerekmez.">
+<meta property="og:title" content="SepetNabzı">
+<meta property="og:description" content="Alışveriş listeni yakınındaki marketlerde karşılaştır.">
+<meta property="og:image" content="https://sepetnabzi.github.io/logo-512.png">
+<meta name="theme-color" content="#00552B">
+<link rel="icon" href="/logo-192.png">
+<link rel="stylesheet" href="/site.css">
+</head>
+<body>
+<main>
+  <a class="brand" href="/"><img src="/logo-192.png" alt="" width="40" height="40">SepetNabzı</a>
+  <h1>Sepetin nabzı, cebin dostu</h1>
+  <p class="sub">Alışveriş listeni yaz, hangi markette daha ucuz olduğunu gör. Ücretsiz, hesap gerekmez.</p>
+  <section class="cta">
+    <h2>Uygulamayı indir</h2>
+    <div class="row" id="store-buttons">
+      <a class="btn btn-light" id="app-store" href="#" hidden>App Store</a>
+      <a class="btn btn-light" id="google-play" href="#" hidden>Google Play</a>
+    </div>
+  </section>
+</main>
+<script>
+(function () {
+  // DOLDUR: l/index.html ile aynı mağaza adresleri. Boş kalan düğme gizlenir.
+  var APP_STORE_URL = "";
+  var GOOGLE_PLAY_URL = "https://play.google.com/store/apps/details?id=tr.sepetnabzi.app";
+  [["app-store", APP_STORE_URL], ["google-play", GOOGLE_PLAY_URL]].forEach(function (p) {
+    if (!p[1]) return;
+    var a = document.getElementById(p[0]); a.href = p[1]; a.hidden = false;
+  });
+  if (!APP_STORE_URL || !GOOGLE_PLAY_URL) document.getElementById("store-buttons").style.gridTemplateColumns = "1fr";
+})();
+</script>
+</body>
+</html>

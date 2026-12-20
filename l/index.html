@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Alışveriş listesi · SepetNabzı</title>
+<meta name="description" content="SepetNabzı ile paylaşılan bir alışveriş listesi.">
+<meta name="robots" content="noindex">
+<meta property="og:title" content="Sana bir alışveriş listesi gönderildi">
+<meta property="og:description" content="Listeyi aç, hangi markette daha ucuz olduğunu SepetNabzı ile gör.">
+<meta property="og:image" content="https://sepetnabzi.github.io/logo-512.png">
+<meta property="og:type" content="website">
+<meta name="theme-color" content="#00552B">
+<link rel="icon" href="/logo-192.png">
+<link rel="stylesheet" href="/site.css">
+</head>
+<body>
+<main>
+  <a class="brand" href="/"><img src="/logo-192.png" alt="" width="40" height="40">SepetNabzı</a>
+
+  <section id="list-view" hidden>
+    <div>
+      <h1 id="list-name"></h1>
+      <p class="sub" id="list-meta"></p>
+    </div>
+    <ul class="list" id="items" style="margin-top: 14px"></ul>
+    <p class="note" style="margin-top: 8px">İşaretlerin yalnız bu telefonda kalır.</p>
+    <a class="btn btn-primary" id="open-app" href="#" style="margin-top: 14px">Uygulamada aç</a>
+  </section>
+
+  <p id="loading-view" class="sub" role="status" hidden>Alışveriş listesi açılıyor…</p>
+
+  <section class="error" id="error-view" hidden>
+    <h1>Liste açılamadı</h1>
+    <p class="sub">Bağlantı eksik ya da bozuk görünüyor. Gönderen kişiden bağlantıyı yeniden paylaşmasını isteyebilirsin.</p>
+  </section>
+
+  <section class="cta">
+    <h2>Hangi market daha ucuz?</h2>
+    <p>SepetNabzı bu listeyi yakınındaki marketlerde karşılaştırır. Ücretsiz, hesap gerekmez.</p>
+    <div class="row" id="store-buttons">
+      <a class="btn btn-light" id="app-store" href="#" hidden>App Store</a>
+      <a class="btn btn-light" id="google-play" href="#" hidden>Google Play</a>
+    </div>
+  </section>
+
+  <footer>Kısa bağlantıda yalnız paylaşılan ürün listesi saklanır. Fiyat ve konum bilgisi içermez.</footer>
+</main>
+
+<script>
+(async function () {
+  "use strict";
+
+  // DOLDUR: mağaza adresleri. Boş kalan düğme gizlenir.
+  var APP_STORE_URL = "";
+  var GOOGLE_PLAY_URL = "https://play.google.com/store/apps/details?id=tr.sepetnabzi.app";
+  var APP_SCHEME_URL = "sepetnabzi://l";
+
+  var MAX_ITEMS = 100;
+  var MAX_NAME = 40;
+  var MAX_TITLE = 80;
+  var MAX_PKG = 40;
+
+  function show(id) { document.getElementById(id).hidden = false; }
+
+  function setStore(id, url) {
+    if (!url) return;
+    var a = document.getElementById(id);
+    a.href = url;
+    a.hidden = false;
+  }
+  setStore("app-store", APP_STORE_URL);
+  setStore("google-play", GOOGLE_PLAY_URL);
+  if (!APP_STORE_URL || !GOOGLE_PLAY_URL) {
+    document.getElementById("store-buttons").style.gridTemplateColumns = "1fr";
+  }
+
+  function decodePayload(hash) {
+    // Biçim: #v1.<base64url(UTF-8 JSON)>
+    if (!hash || hash.indexOf("#v1.") !== 0) return null;
+    var b64 = hash.slice(4).replace(/-/g, "+").replace(/_/g, "/");
+    while (b64.length % 4) b64 += "=";
+    var bin;
+    try { bin = atob(b64); } catch (e) { return null; }
+    var bytes = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    var data;
+    try { data = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes)); } catch (e) { return null; }
+    if (!data || data.v !== 1 || !Array.isArray(data.i)) return null;
+    if (data.i.length === 0 || data.i.length > MAX_ITEMS) return null;
+    var items = [];
+    for (var j = 0; j < data.i.length; j++) {
+      var it = data.i[j];
+      if (!it || typeof it.t !== "string" || !it.t.trim()) return null;
+      var q = Number(it.q);
+      if (!Number.isInteger(q) || q < 1 || q > 99) return null;
+      items.push({
+        title: it.t.trim().slice(0, MAX_TITLE),
+        pkg: typeof it.p === "string" ? it.p.trim().slice(0, MAX_PKG) : "",
+        qty: q,
+        done: it.d === 1
+      });
+    }
+    var name = typeof data.n === "string" && data.n.trim() ? data.n.trim().slice(0, MAX_NAME) : "Alışveriş listesi";
+    return { name: name, items: items };
+  }
+
+  var originalHash = window.location.hash;
+  var hash = originalHash;
+  var code = /^#s\.([A-Za-z0-9_-]{16})$/.exec(hash);
+  if (code) {
+    show("loading-view");
+    var controller = new AbortController();
+    var timeout = setTimeout(function () { controller.abort(); }, 8000);
+    try {
+      var response = await fetch("https://zatigphhdiryuyhbstce.supabase.co/functions/v1/list-share/" + code[1], {
+        signal: controller.signal, credentials: "omit", redirect: "error"
+      });
+      if (!response.ok) throw new Error("Liste bulunamadı");
+      var result = await response.json();
+      var prefix = "https://sepetnabzi.github.io/l#v1.";
+      if (typeof result.url !== "string" || !result.url.startsWith(prefix)) throw new Error("Liste geçersiz");
+      hash = "#v1." + result.url.slice(prefix.length);
+    } catch (e) {
+      hash = "";
+    } finally {
+      clearTimeout(timeout);
+      document.getElementById("loading-view").hidden = true;
+    }
+  }
+  var list = decodePayload(hash);
+  if (!list) { show("error-view"); return; }
+
+  document.getElementById("list-name").textContent = list.name;
+  document.title = list.name + " · SepetNabzı";
+  document.getElementById("list-meta").textContent = list.items.length + " ürün";
+
+  var storageKey = "sn-list-" + originalHash.slice(0, 200);
+  var saved = {};
+  try { saved = JSON.parse(localStorage.getItem(storageKey) || "{}") || {}; } catch (e) { saved = {}; }
+
+  var ul = document.getElementById("items");
+  list.items.forEach(function (it, idx) {
+    var li = document.createElement("li");
+    var label = document.createElement("label");
+    var box = document.createElement("input");
+    box.type = "checkbox";
+    box.checked = Object.prototype.hasOwnProperty.call(saved, idx) ? !!saved[idx] : it.done;
+    box.addEventListener("change", function () {
+      saved[idx] = box.checked;
+      try { localStorage.setItem(storageKey, JSON.stringify(saved)); } catch (e) {}
+    });
+    var name = document.createElement("span");
+    name.className = "name";
+    name.textContent = it.title;
+    if (it.pkg) {
+      var pkg = document.createElement("span");
+      pkg.className = "pkg";
+      pkg.textContent = it.pkg;
+      name.appendChild(pkg);
+    }
+    var qty = document.createElement("span");
+    qty.className = "qty";
+    qty.textContent = "× " + it.qty;
+    label.appendChild(box);
+    label.appendChild(name);
+    label.appendChild(qty);
+    li.appendChild(label);
+    ul.appendChild(li);
+  });
+
+  document.getElementById("open-app").href = APP_SCHEME_URL + hash;
+  show("list-view");
+})();
+</script>
+</body>
+</html>
